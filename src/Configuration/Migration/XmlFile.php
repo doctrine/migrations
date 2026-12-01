@@ -54,6 +54,13 @@ final class XmlFile extends ConfigurationFile
             );
         }
 
+        if (isset($config['formatted'])) {
+            $config['formatted'] = BooleanStringFormatter::toBoolean(
+                $config['formatted'],
+                false,
+            );
+        }
+
         if (isset($config['migrations_paths'])) {
             $config['migrations_paths'] = $this->getDirectoriesRelativeToFile(
                 $config['migrations_paths'],

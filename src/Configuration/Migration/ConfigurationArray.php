@@ -61,6 +61,9 @@ final class ConfigurationArray implements ConfigurationLoader
             'check_database_platform' =>  static function ($value, Configuration $configuration): void {
                 $configuration->setCheckDatabasePlatform(is_bool($value) ? $value : BooleanStringFormatter::toBoolean($value, false));
             },
+            'formatted' =>  static function ($value, Configuration $configuration): void {
+                $configuration->setFormatted(is_bool($value) ? $value : BooleanStringFormatter::toBoolean($value, false));
+            },
         ];
 
         $object = new Configuration();

@@ -11,5 +11,6 @@
         "execution_time_column_name" : "doctrine_migration_execution_time_column_test"
     },
     "all_or_nothing"            : true,
-    "transactional"             : true
+    "transactional"             : true,
+    "formatted"                 : false
 }
