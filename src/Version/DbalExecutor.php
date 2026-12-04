@@ -26,6 +26,7 @@ use Throwable;
 
 use function count;
 use function method_exists;
+use function round;
 use function ucfirst;
 
 /**
@@ -279,8 +280,13 @@ final class DbalExecutor implements Executor
                 continue;
             }
 
+            $periods    = $stopwatchEvent->getPeriods();
+            $lastPeriod = $periods[count($periods) - 1];
+
+            // Stopwatch timestamps are rounded to 0.1ms: rounding the difference
+            // only removes float noise like 0.29999999999995
             $this->logger->notice('Query took {duration}ms', [
-                'duration' => $stopwatchEvent->getDuration(),
+                'duration' => round($lastPeriod->getDuration(), 1),
             ]);
         }
     }

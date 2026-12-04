@@ -541,8 +541,10 @@ class ExecutorTest extends TestCase
 
         $stopwatchEvent->method('stop');
 
+        // Like Symfony's Stopwatch, the event keeps one period per start() and stop(),
+        // and its duration is the total of all of them: 200ms earlier, then 100ms.
         $stopwatchEvent->method('getDuration')
-            ->willReturn(100);
+            ->willReturn(300);
 
         $stopwatchEvent->method('getMemory')
             ->willReturn(100);
@@ -553,8 +555,12 @@ class ExecutorTest extends TestCase
         $stopWatchPeriod->method('getMemory')
             ->willReturn(100);
 
+        $earlierPeriod = $this->createMock(StopwatchPeriod::class);
+        $earlierPeriod->method('getDuration')
+            ->willReturn(200);
+
         $stopwatchEvent->method('getPeriods')
-            ->willReturn([$stopWatchPeriod]);
+            ->willReturn([$earlierPeriod, $stopWatchPeriod]);
     }
 }
 
