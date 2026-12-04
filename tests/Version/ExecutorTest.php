@@ -542,7 +542,7 @@ class ExecutorTest extends TestCase
         $stopwatchEvent->method('stop');
 
         $stopwatchEvent->method('getDuration')
-            ->willReturn(100);
+            ->willReturn(200);
 
         $stopwatchEvent->method('getMemory')
             ->willReturn(100);
@@ -554,7 +554,7 @@ class ExecutorTest extends TestCase
             ->willReturn(100);
 
         $stopwatchEvent->method('getPeriods')
-            ->willReturn([$stopWatchPeriod]);
+            ->willReturn([$stopWatchPeriod, $stopWatchPeriod]);
     }
 }
 

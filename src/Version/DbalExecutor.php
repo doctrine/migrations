@@ -279,8 +279,11 @@ final class DbalExecutor implements Executor
                 continue;
             }
 
+            $periods    = $stopwatchEvent->getPeriods();
+            $lastPeriod = $periods[count($periods) - 1];
+
             $this->logger->notice('Query took {duration}ms', [
-                'duration' => $stopwatchEvent->getDuration(),
+                'duration' => $lastPeriod->getDuration(),
             ]);
         }
     }
