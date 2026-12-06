@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Doctrine\Migrations\Tests\Generator;
 
+use Closure;
 use Doctrine\DBAL\Configuration as DBALConfiguration;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
@@ -44,15 +45,26 @@ class DiffGeneratorTest extends TestCase
     public function testGenerate(): void
     {
         $table1 = new Table('schema.table_name1');
-        $table2 = new Table('schema.table_name2');
-        $table3 = new Table('schema.table_name3');
+        $table2 = new Table('table_name2');
+        $table3 = new Table('table_name3');
+        $onCompare = null;
 
         // @phpstan-ignore function.alreadyNarrowedType
         if (method_exists(Schema::class, 'editor')) {
             $fromSchema = Schema::editor()->create();
-            $toSchema   = Schema::editor()
-                ->setTables($table1, $table2, $table3)
-                ->create();
+            // The provider may return mixed names, which an editor cannot create until filtering is complete.
+            $toSchema   = $this->getMockBuilder(Schema::class)
+                ->onlyMethods(['getTables'])
+                ->getMock();
+            $toSchema->method('getTables')->willReturn([$table1, $table2, $table3]);
+            $onCompare = static function (Schema $oldSchema, Schema $newSchema): void {
+                if ($oldSchema->getTables() !== []) {
+                    return;
+                }
+
+                self::assertCount(1, $newSchema->getTables());
+                self::assertTrue($newSchema->hasTable('schema.table_name1'));
+            };
         } else {
             $fromSchema = $this->createMock(Schema::class);
             $toSchema   = $this->createMock(Schema::class);
@@ -97,7 +109,7 @@ class DiffGeneratorTest extends TestCase
             return ['UPDATE table SET value = 1'];
         });
 
-        $comparator = $this->mockComparator($schemaDiff);
+        $comparator = $this->mockComparator($schemaDiff, $onCompare);
 
         $this->schemaManager->expects(self::once())
             ->method('createComparator')
@@ -256,18 +268,24 @@ class DiffGeneratorTest extends TestCase
         );
     }
 
-    private function mockComparator(SchemaDiff $schemaDiff): Comparator
+    private function mockComparator(SchemaDiff $schemaDiff, Closure|null $onCompare = null): Comparator
     {
         $comparator = new class (self::createStub(AbstractPlatform::class)) extends Comparator {
             public static SchemaDiff $schemaDiff;
+            public Closure|null $onCompare = null;
 
             public function compareSchemas(Schema $oldSchema, Schema $newSchema): SchemaDiff
             {
+                if ($this->onCompare !== null) {
+                    ($this->onCompare)($oldSchema, $newSchema);
+                }
+
                 return self::$schemaDiff;
             }
         };
 
         $comparator::$schemaDiff = $schemaDiff;
+        $comparator->onCompare   = $onCompare;
 
         return $comparator;
     }
