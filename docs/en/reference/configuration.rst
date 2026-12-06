@@ -231,12 +231,16 @@ classes using the ``migrations`` configuration setting:
 All or Nothing Transaction
 --------------------------
 
+With ``all_or_nothing`` enabled, Doctrine wraps migrations run together in a
+single transaction so that a failure rolls back the whole batch.
+
 .. note::
 
-    This only works if your database supports transactions for DDL statements.
-
-When using the ``all_or_nothing`` option, multiple migrations ran at the same time will be wrapped in a single
-transaction. If one migration fails, all migrations will be rolled back
+    This guarantee depends on the statements in the migrations. For example,
+    on MySQL, ``ALTER TABLE`` implicitly commits the current transaction. A
+    later failure cannot roll back the changes already committed. See the
+    :doc:`explanation of implicit commits <../explanation/implicit-commits>`
+    for an example and how to separate DDL from transactional changes.
 
 Using or not using transactions
 -------------------------------
