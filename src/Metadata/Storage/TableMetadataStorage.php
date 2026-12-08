@@ -80,11 +80,17 @@ final class TableMetadataStorage implements MetadataStorage
 
     public function getExecutedMigrations(): ExecutedMigrationsList
     {
-        if (! $this->isInitialized()) {
-            return new ExecutedMigrationsList([]);
+        $currentTable = null;
+        if (! $this->isInitialized) {
+            $currentTable = $this->introspectExistingMetadataTable();
+            if ($currentTable === null) {
+                return new ExecutedMigrationsList([]);
+            }
+
+            $this->isInitialized = true;
         }
 
-        $this->checkInitialization();
+        $this->checkInitialization($currentTable);
         $rows = $this->connection->fetchAllAssociative(sprintf('SELECT * FROM %s', $this->configuration->getTableName()));
 
         $migrations = [];
@@ -178,18 +184,23 @@ final class TableMetadataStorage implements MetadataStorage
 
     public function ensureInitialized(): void
     {
-        if (! $this->isInitialized()) {
-            $expectedSchemaChangelog = $this->getExpectedTable();
-            $this->schemaManager->createTable($expectedSchemaChangelog);
-            $this->schemaUpToDate = true;
-            $this->isInitialized  = true;
+        $currentTable = null;
+        if (! $this->isInitialized) {
+            $currentTable = $this->introspectExistingMetadataTable();
+            if ($currentTable === null) {
+                $expectedSchemaChangelog = $this->getExpectedTable();
+                $this->schemaManager->createTable($expectedSchemaChangelog);
+                $this->schemaUpToDate = true;
+                $this->isInitialized  = true;
 
-            return;
+                return;
+            }
+
+            $this->isInitialized = true;
         }
 
-        $this->isInitialized     = true;
         $expectedSchemaChangelog = $this->getExpectedTable();
-        $diff                    = $this->needsUpdate($expectedSchemaChangelog);
+        $diff                    = $this->needsUpdate($expectedSchemaChangelog, $currentTable);
         if ($diff === null) {
             $this->schemaUpToDate = true;
 
@@ -201,7 +212,7 @@ final class TableMetadataStorage implements MetadataStorage
         $this->updateMigratedVersionsFromV1orV2toV3();
     }
 
-    private function needsUpdate(Table $expectedTable): TableDiff|null
+    private function needsUpdate(Table $expectedTable, Table|null $currentTable = null): TableDiff|null
     {
         if ($this->schemaUpToDate) {
             return null;
@@ -213,29 +224,23 @@ final class TableMetadataStorage implements MetadataStorage
             $comparator = $this->schemaManager->createComparator();
         }
 
-        $currentTable = $this->introspectMetadataTable();
+        $currentTable ??= $this->introspectMetadataTable();
 
         $diff = $comparator->compareTables($currentTable, $expectedTable);
 
         return $diff->isEmpty() ? null : $diff;
     }
 
-    private function isInitialized(): bool
+    private function introspectExistingMetadataTable(): Table|null
     {
-        if ($this->isInitialized) {
-            return $this->isInitialized;
-        }
-
         if ($this->connection instanceof PrimaryReadReplicaConnection) {
             $this->connection->ensureConnectedToPrimary();
         }
 
         try {
-            $this->introspectMetadataTable();
-
-            return true;
+            return $this->introspectMetadataTable();
         } catch (TableDoesNotExist) {
-            return false;
+            return null;
         }
     }
 
@@ -260,15 +265,20 @@ final class TableMetadataStorage implements MetadataStorage
         );
     }
 
-    private function checkInitialization(): void
+    private function checkInitialization(Table|null $currentTable = null): void
     {
-        if (! $this->isInitialized()) {
-            throw MetadataStorageError::notInitialized();
+        if (! $this->isInitialized) {
+            $currentTable ??= $this->introspectExistingMetadataTable();
+            if ($currentTable === null) {
+                throw MetadataStorageError::notInitialized();
+            }
+
+            $this->isInitialized = true;
         }
 
         $expectedTable = $this->getExpectedTable();
 
-        if ($this->needsUpdate($expectedTable) !== null) {
+        if ($this->needsUpdate($expectedTable, $currentTable) !== null) {
             throw MetadataStorageError::notUpToDate();
         }
     }
