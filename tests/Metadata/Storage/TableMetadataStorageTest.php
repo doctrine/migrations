@@ -87,6 +87,21 @@ class TableMetadataStorageTest extends TestCase
         self::assertCount(1, $this->testLogger->records);
     }
 
+    public function testSchemaFilterDoesNotHideExistingMetadataTable(): void
+    {
+        $this->storage->ensureInitialized();
+
+        $tableName = $this->config->getTableName();
+        $this->connectionConfig->setSchemaAssetsFilter(
+            static fn (string $assetName): bool => $assetName !== $tableName,
+        );
+
+        $filteredStorage = new TableMetadataStorage($this->connection, new AlphabeticalComparator(), $this->config);
+        $filteredStorage->ensureInitialized();
+
+        self::assertCount(0, $filteredStorage->getExecutedMigrations());
+    }
+
     public function testDifferentTableNotUpdatedOnRead(): void
     {
         // @phpstan-ignore function.alreadyNarrowedType
