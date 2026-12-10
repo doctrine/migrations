@@ -161,6 +161,51 @@ final class SqlGeneratorTest extends TestCase
         self::assertSame($expectedCode, $code);
     }
 
+    public function testGenerationKeepsQueriesThatOnlyContainTheMetadataTableName(): void
+    {
+        $this->metadataConfig->setTableName('migrations');
+
+        $code = $this->migrationSqlGenerator->generate(
+            [
+                'ALTER TABLE media DROP dam_migrationStatus',
+                'CREATE TABLE migrations_audit (id INT NOT NULL)',
+                'DROP TABLE migrations',
+                'ALTER TABLE "Migrations" ADD executed_at DATETIME DEFAULT NULL',
+                'ALTER TABLE public.migrations ADD version VARCHAR(191) NOT NULL',
+            ],
+            false,
+            false,
+            120,
+            false,
+        );
+
+        self::assertSame(
+            "\$this->addSql('ALTER TABLE media DROP dam_migrationStatus');\n\$this->addSql('CREATE TABLE migrations_audit (id INT NOT NULL)');",
+            $code,
+        );
+    }
+
+    public function testGenerationSkipsQueriesForSchemaQualifiedMetadataTable(): void
+    {
+        $this->metadataConfig->setTableName('public.migrations');
+
+        $code = $this->migrationSqlGenerator->generate(
+            [
+                'DROP TABLE public.migrations',
+                'CREATE TABLE public.migrations_audit (id INT NOT NULL)',
+            ],
+            false,
+            false,
+            120,
+            false,
+        );
+
+        self::assertSame(
+            "\$this->addSql('CREATE TABLE public.migrations_audit (id INT NOT NULL)');",
+            $code,
+        );
+    }
+
     protected function setUp(): void
     {
         $this->configuration = new Configuration();
