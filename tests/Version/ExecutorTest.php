@@ -6,6 +6,7 @@ namespace Doctrine\Migrations\Tests\Version;
 
 use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Connection;
+use Doctrine\Migrations\Event\MigrationsVersionEventArgs;
 use Doctrine\Migrations\EventDispatcher;
 use Doctrine\Migrations\Events;
 use Doctrine\Migrations\Metadata\MigrationPlan;
@@ -355,6 +356,74 @@ class ExecutorTest extends TestCase
         );
         self::assertTrue($listener->onMigrationsVersionExecuted);
         self::assertTrue($listener->onMigrationsVersionExecuting);
+    }
+
+    public function testMigrationExecutedEventHasExecutedSql(): void
+    {
+        $migratorConfiguration = (new MigratorConfiguration())
+            ->setTimeAllQueries(true);
+
+        $plan = new MigrationPlan($this->version, $this->migration, Direction::UP);
+
+        $listener = new class () {
+            /** @var array<Query>|null */
+            public array|null $executedSql = null;
+
+            public function onMigrationsVersionExecuted(MigrationsVersionEventArgs $eventArgs): void
+            {
+                $this->executedSql = $eventArgs->getPlan()->getResult()?->getSql();
+            }
+        };
+        $this->eventManager->addEventListener(Events::onMigrationsVersionExecuted, $listener);
+
+        $this->versionExecutor->execute(
+            $plan,
+            $migratorConfiguration,
+        );
+
+        self::assertNotNull($listener->executedSql);
+        self::assertCount(2, $listener->executedSql);
+        self::assertSame('SELECT 1', $listener->executedSql[0]->getStatement());
+        self::assertSame([1], $listener->executedSql[0]->getParameters());
+        self::assertSame([3], $listener->executedSql[0]->getTypes());
+        self::assertSame('SELECT 2', $listener->executedSql[1]->getStatement());
+    }
+
+    public function testDryRunMigrationExecutedEventHasExecutedSql(): void
+    {
+        $this->metadataStorage
+            ->expects(self::once())
+            ->method('getSql')
+            ->willReturnCallback(static function (ExecutionResult $result): iterable {
+                yield new Query('INSERT INTO doctrine_migration_versions (version) VALUES (' . $result->getVersion() . ')');
+            });
+
+        $migratorConfiguration = (new MigratorConfiguration())
+            ->setDryRun(true);
+
+        $plan = new MigrationPlan($this->version, $this->migration, Direction::UP);
+
+        $listener = new class () {
+            /** @var array<Query>|null */
+            public array|null $executedSql = null;
+
+            public function onMigrationsVersionExecuted(MigrationsVersionEventArgs $eventArgs): void
+            {
+                $this->executedSql = $eventArgs->getPlan()->getResult()?->getSql();
+            }
+        };
+        $this->eventManager->addEventListener(Events::onMigrationsVersionExecuted, $listener);
+
+        $this->versionExecutor->execute(
+            $plan,
+            $migratorConfiguration,
+        );
+
+        self::assertNotNull($listener->executedSql);
+        self::assertCount(3, $listener->executedSql);
+        self::assertSame('SELECT 1', $listener->executedSql[0]->getStatement());
+        self::assertSame('SELECT 2', $listener->executedSql[1]->getStatement());
+        self::assertSame('INSERT INTO doctrine_migration_versions (version) VALUES (test)', $listener->executedSql[2]->getStatement());
     }
 
     public function testErrorMigration(): void
