@@ -74,8 +74,6 @@ final class DbalExecutor implements Executor
                 $result,
                 $configuration,
             );
-
-            $result->setSql($this->sql);
         } catch (SkipMigration $e) {
             $result->setSkipped(true);
 
@@ -193,6 +191,7 @@ final class DbalExecutor implements Executor
             TransactionHelper::commitIfInTransaction($this->connection);
         }
 
+        $result->setSql($this->sql);
         $plan->markAsExecuted($result);
         $result->setState(State::NONE);
 
