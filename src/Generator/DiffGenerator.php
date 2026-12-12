@@ -74,18 +74,15 @@ class DiffGenerator
 
         $toSchema = $this->createToSchema();
 
-        // prior to DBAL 4.0, the schema name was set to the first element in the search path,
-        // which is not necessarily the default schema name
-        if (
-            ! method_exists($this->schemaManager, 'getSchemaSearchPaths')
-            && $this->platform->supportsSchemas()
-        ) {
-            /** @phpstan-ignore method.deprecated */
-            $defaultNamespace = $toSchema->getName();
-            if ($defaultNamespace !== '') {
-                /* @phpstan-ignore method.deprecated */
-                $toSchema->createNamespace($defaultNamespace);
+        // the introspected schema contains all the namespaces of the database, the mapped one only those of its tables.
+        // A diff never drops namespaces, so the missing ones would be created again in down()
+        foreach ($fromSchema->getNamespaces() as $namespace) {
+            if ($toSchema->hasNamespace($namespace)) {
+                continue;
             }
+
+            /* @phpstan-ignore method.deprecated */
+            $toSchema->createNamespace($namespace);
         }
 
         if (class_exists(ComparatorConfig::class)) {
