@@ -14,7 +14,6 @@ use Doctrine\Migrations\Generator\SqlGenerator;
 use InvalidArgumentException;
 
 use function array_merge;
-use function count;
 use function implode;
 use function preg_last_error;
 use function preg_last_error_msg;
@@ -60,57 +59,34 @@ class SchemaDumper
         bool|null $nowdocOutput = null,
         int $lineLength = 120,
     ): string {
-        $schema = $this->schemaManager->introspectSchema();
+        $tables = [];
 
-        $up   = [];
-        $down = [];
-
-        foreach ($schema->getTables() as $table) {
+        foreach ($this->schemaManager->introspectSchema()->getTables() as $table) {
             if ($this->shouldSkipTable($table, $excludedTablesRegexes)) {
                 continue;
             }
 
-            $upSql = $this->platform->getCreateTableSQL($table);
-
-            $upCode = $this->migrationSqlGenerator->generate(
-                $upSql,
-                $formatted,
-                $nowdocOutput,
-                $lineLength,
-            );
-
-            if ($upCode !== '') {
-                $up[] = $upCode;
-            }
-
-            /** @phpstan-ignore instanceof.alwaysTrue */
-            if ($table instanceof NamedObject) {
-                $tableName = $table->getObjectName()->toSQL($this->platform);
-            } else {
-                $tableName = $table->getName();
-            }
-
-            $downSql  = [$this->platform->getDropTableSQL($tableName)];
-            $downCode = $this->migrationSqlGenerator->generate(
-                $downSql,
-                $formatted,
-                $nowdocOutput,
-                $lineLength,
-            );
-
-            if ($downCode === '') {
-                continue;
-            }
-
-            $down[] = $downCode;
+            $tables[] = $table;
         }
 
-        if (count($up) === 0) {
+        // tables may reference each other, so the foreign keys have to be created after all the tables
+        $up = $this->migrationSqlGenerator->generate(
+            $this->platform->getCreateTablesSQL($tables),
+            $formatted,
+            $nowdocOutput,
+            $lineLength,
+        );
+
+        if ($up === '') {
             throw NoTablesFound::new();
         }
 
-        $up   = implode("\n", $up);
-        $down = implode("\n", $down);
+        $down = $this->migrationSqlGenerator->generate(
+            $this->platform->getDropTablesSQL($tables),
+            $formatted,
+            $nowdocOutput,
+            $lineLength,
+        );
 
         return $this->migrationGenerator->generateMigration(
             $fqcn,

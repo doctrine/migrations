@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Doctrine\Migrations\Tests;
 
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
-use Doctrine\DBAL\Schema\Name\UnquotedIdentifierFolding;
+use Doctrine\DBAL\Schema\Column;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
+use Doctrine\DBAL\Schema\Name\UnqualifiedName;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\Types;
+use Doctrine\Migrations\Configuration\Configuration;
 use Doctrine\Migrations\Generator\Generator;
 use Doctrine\Migrations\Generator\SqlGenerator;
 use Doctrine\Migrations\SchemaDumper;
@@ -70,18 +76,14 @@ class SchemaDumperTest extends TestCase
             ->willReturn([$table]);
 
         $this->platform->expects(self::once())
-            ->method('getCreateTableSQL')
+            ->method('getCreateTablesSQL')
+            ->with([$table])
             ->willReturn(['CREATE TABLE test']);
 
-        /** @phpstan-ignore function.alreadyNarrowedType */
-        if (method_exists(AbstractPlatform::class, 'getUnquotedIdentifierFolding')) {
-            $this->platform->method('getUnquotedIdentifierFolding')
-                ->willReturn(UnquotedIdentifierFolding::NONE);
-        }
-
         $this->platform->expects(self::once())
-            ->method('getDropTableSQL')
-            ->willReturn('DROP TABLE test');
+            ->method('getDropTablesSQL')
+            ->with([$table])
+            ->willReturn(['DROP TABLE test']);
 
         $this->migrationSqlGenerator->expects(self::exactly(2))
             ->method('generate')
@@ -99,6 +101,42 @@ class SchemaDumperTest extends TestCase
         self::assertSame('/path/to/migration.php', $this->schemaDumper->dump('Foo\\1234'));
     }
 
+    public function testForeignKeysAreCreatedAfterAllTables(): void
+    {
+        $schema = new Schema([
+            $this->createTableWithForeignKey('author', 'favorite_book_id', 'book'),
+            $this->createTableWithForeignKey('book', 'author_id', 'author'),
+        ]);
+
+        $this->schemaManager->expects(self::once())
+            ->method('introspectSchema')
+            ->willReturn($schema);
+
+        $this->migrationGenerator->expects(self::once())
+            ->method('generateMigration')
+            ->with(
+                'Foo\\1234',
+                self::matchesRegularExpression(
+                    '/CREATE TABLE author .*CREATE TABLE book .*ALTER TABLE author ADD .*ALTER TABLE book ADD /s',
+                ),
+                self::matchesRegularExpression(
+                    '/ALTER TABLE author DROP .*ALTER TABLE book DROP .*DROP TABLE author.*DROP TABLE book/s',
+                ),
+            )
+            ->willReturn('/path/to/migration.php');
+
+        $platform     = DriverManager::getConnection(['driver' => 'pdo_pgsql', 'serverVersion' => '16'])
+            ->getDatabasePlatform();
+        $schemaDumper = new SchemaDumper(
+            $platform,
+            $this->schemaManager,
+            $this->migrationGenerator,
+            new SqlGenerator(new Configuration(), $platform),
+        );
+
+        self::assertSame('/path/to/migration.php', $schemaDumper->dump('Foo\\1234'));
+    }
+
     public function testExcludedTableIsNotInTheDump(): void
     {
         $table = new Table('skipped_table_name');
@@ -113,14 +151,13 @@ class SchemaDumperTest extends TestCase
             ->method('getTables')
             ->willReturn([$table]);
 
-        $this->platform->expects(self::never())
-            ->method('getCreateTableSQL');
+        $this->platform->expects(self::once())
+            ->method('getCreateTablesSQL')
+            ->with([])
+            ->willReturn([]);
 
         $this->platform->expects(self::never())
-            ->method('getDropTableSQL');
-
-        $this->migrationSqlGenerator->expects(self::never())
-            ->method('generate');
+            ->method('getDropTablesSQL');
 
         $this->migrationGenerator->expects(self::never())
             ->method('generateMigration');
@@ -165,14 +202,13 @@ class SchemaDumperTest extends TestCase
             ->method('getTables')
             ->willReturn([$table]);
 
-        $this->platform->expects(self::never())
-            ->method('getCreateTableSQL');
+        $this->platform->expects(self::once())
+            ->method('getCreateTablesSQL')
+            ->with([])
+            ->willReturn([]);
 
         $this->platform->expects(self::never())
-            ->method('getDropTableSQL');
-
-        $this->migrationSqlGenerator->expects(self::never())
-            ->method('generate');
+            ->method('getDropTablesSQL');
 
         $this->migrationGenerator->expects(self::never())
             ->method('generateMigration');
@@ -197,5 +233,24 @@ class SchemaDumperTest extends TestCase
             $this->migrationSqlGenerator,
             ['/skipped_table_name/'],
         );
+    }
+
+    /** @param non-empty-string $columnName */
+    private function createTableWithForeignKey(string $name, string $columnName, string $foreignTableName): Table
+    {
+        /** @phpstan-ignore function.alreadyNarrowedType */
+        if (method_exists(Column::class, 'editor')) {
+            $column = Column::editor()
+                ->setName(UnqualifiedName::unquoted($columnName))
+                ->setTypeName(Types::INTEGER)
+                ->create();
+        } else {
+            // @phpstan-ignore staticMethod.deprecated
+            $column = new Column($columnName, Type::getType(Types::INTEGER));
+        }
+
+        return new Table($name, [$column], [], [], [
+            new ForeignKeyConstraint([$columnName], $foreignTableName, ['id'], 'fk_' . $name),
+        ]);
     }
 }
