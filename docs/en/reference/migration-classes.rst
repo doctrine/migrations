@@ -182,6 +182,22 @@ Skip the migration if some condition is met.
         // ...
     }
 
+The Schema argument
+~~~~~~~~~~~~~~~~~~~
+
+With the default DBAL schema diff provider, the ``$schema`` passed to
+``up()`` and ``down()`` is a copy of the starting schema. Changes to
+that copy do not run SQL immediately. After the method returns, the
+executor compares the starting schema with the modified copy and adds
+the SQL needed to apply the differences for the current database platform.
+
+Use ``addSql()`` to queue explicit SQL, for example to update data.
+Use either a schema change or explicit SQL for a particular DDL operation,
+not both. Explicit SQL is queued before the SQL generated from the schema
+diff, so if a data update needs a column created by the same migration,
+queue both statements via ``addSql()`` in the required order, or split
+them into separate migrations.
+
 addSql
 ~~~~~~
 
