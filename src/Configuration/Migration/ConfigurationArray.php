@@ -58,6 +58,9 @@ final class ConfigurationArray implements ConfigurationLoader
             'transactional' => static function ($value, Configuration $configuration): void {
                 $configuration->setTransactional(is_bool($value) ? $value : BooleanStringFormatter::toBoolean($value, true));
             },
+            'formatted' => static function ($value, Configuration $configuration): void {
+                $configuration->setFormatted(is_bool($value) ? $value : BooleanStringFormatter::toBoolean($value, false));
+            },
             'check_database_platform' =>  static function ($value, Configuration $configuration): void {
                 $configuration->setCheckDatabasePlatform(is_bool($value) ? $value : BooleanStringFormatter::toBoolean($value, false));
             },
