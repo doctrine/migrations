@@ -142,6 +142,7 @@ class DiffGenerator
         $schemaAssetsFilter = $this->dbalConfiguration->getSchemaAssetsFilter();
 
         if ($schemaAssetsFilter !== null) {
+            $schemaEditor = null;
             foreach ($toSchema->getTables() as $table) {
                 /** @phpstan-ignore instanceof.alwaysTrue */
                 if ($table instanceof NamedObject) {
@@ -156,11 +157,16 @@ class DiffGenerator
 
                 // @phpstan-ignore-next-line function.alreadyNarrowedType
                 if (method_exists(Schema::class, 'editor')) { // doctrine/dbal >= 4.5
-                    $toSchema = $toSchema->edit()->dropTable($table->getObjectName())->create();
+                    $schemaEditor ??= $toSchema->edit();
+                    $schemaEditor->dropTable($table->getObjectName());
                 } else {
                     // @phpstan-ignore-next-line method.deprecated
                     $toSchema->dropTable($tableName);
                 }
+            }
+
+            if ($schemaEditor !== null) {
+                $toSchema = $schemaEditor->create();
             }
         }
 
