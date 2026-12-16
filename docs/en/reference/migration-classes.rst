@@ -234,4 +234,28 @@ The ``throwIrreversibleMigrationException`` method accepts an optional message t
         // ...
     }
 
+The Schema argument
+-------------------
+
+With the default schema diff provider, the ``$schema`` passed to
+``up()`` and ``down()`` represents a copy of the starting schema. Changes to
+that copy do not run SQL immediately. After the method returns, the
+executor compares the starting schema with the modified copy and queues
+the SQL needed to apply the differences for the current database platform.
+
+.. note::
+
+    The default provider loads the database schema lazily. Accessing
+    ``$schema`` can trigger database introspection, which adds overhead
+    when replaying many migrations. A migration that only queues explicit
+    SQL with ``addSql()`` and leaves the schema unused, including in its
+    lifecycle hooks, avoids that introspection.
+
+Use ``addSql()`` to queue explicit SQL, for example to update data.
+Use either a schema change or explicit SQL for a particular DDL operation,
+not both. Explicit SQL is queued before the SQL generated from the schema
+diff. If a data update depends on a column created by the same migration,
+queue both statements via ``addSql()`` in the required order or split them
+into separate migrations.
+
 :ref:`Next Chapter: Managing Migrations <managing-migrations>`
