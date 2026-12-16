@@ -180,6 +180,13 @@ class ConsoleRunnerTest extends TestCase
         self::assertTrue($this->application->has('migrations:up-to-date'));
     }
 
+    public function testHasRenameNamespaceCommand(): void
+    {
+        ConsoleRunner::addCommands($this->application);
+
+        self::assertTrue($this->application->has('migrations:rename-namespace'));
+    }
+
     public function testHasDiffCommand(): void
     {
         $dependencyFactory = $this->createMock(DependencyFactory::class);
@@ -206,7 +213,7 @@ class ConsoleRunnerTest extends TestCase
     {
         $application = ConsoleRunner::createApplication();
         $commands    = $application->all('migrations');
-        self::assertCount(12, $commands);
+        self::assertCount(13, $commands);
     }
 
     public function testCreateApplicationWithSchemaProvider(): void
@@ -219,7 +226,7 @@ class ConsoleRunnerTest extends TestCase
 
         $application = ConsoleRunner::createApplication([], $dependencyFactory);
         $commands    = $application->all('migrations');
-        self::assertCount(13, $commands);
+        self::assertCount(14, $commands);
     }
 
     protected function setUp(): void

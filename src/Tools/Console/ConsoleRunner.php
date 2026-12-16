@@ -17,6 +17,7 @@ use Doctrine\Migrations\Tools\Console\Command\GenerateCommand;
 use Doctrine\Migrations\Tools\Console\Command\LatestCommand;
 use Doctrine\Migrations\Tools\Console\Command\ListCommand;
 use Doctrine\Migrations\Tools\Console\Command\MigrateCommand;
+use Doctrine\Migrations\Tools\Console\Command\RenameNamespaceCommand;
 use Doctrine\Migrations\Tools\Console\Command\RollupCommand;
 use Doctrine\Migrations\Tools\Console\Command\StatusCommand;
 use Doctrine\Migrations\Tools\Console\Command\SyncMetadataCommand;
@@ -122,6 +123,7 @@ class ConsoleRunner
             new StatusCommand($dependencyFactory),
             new VersionCommand($dependencyFactory),
             new UpToDateCommand($dependencyFactory),
+            new RenameNamespaceCommand($dependencyFactory),
             new SyncMetadataCommand($dependencyFactory),
             new ListCommand($dependencyFactory),
         ]);
