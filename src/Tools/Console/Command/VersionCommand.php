@@ -214,18 +214,16 @@ EOT);
                 'WARNING! You are about to delete a migration version from the version table that has no corresponding migration file.' .
                 'Do you want to delete this migration from the migrations table?';
 
-            $confirmation = $this->io->confirm($question);
-
-            if ($confirmation) {
+            if ($this->io->confirm($question)) {
                 $migrationResult = new ExecutionResult($version, Direction::DOWN);
                 $storage->complete($migrationResult);
                 $this->io->text(sprintf(
                     "<info>%s</info> deleted from the version table.\n",
                     (string) $version,
                 ));
-
-                return;
             }
+
+            return;
         }
 
         $marked = false;

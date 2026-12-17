@@ -503,6 +503,26 @@ class MigrationVersionTest extends MigrationTestCase
         self::assertFalse($this->metadataStorage->getExecutedMigrations()->hasMigration(new Version('1233')));
     }
 
+    #[TestWith(['yes', true])]
+    #[TestWith(['no', false])]
+    public function testDeleteExecutedVersionWithoutFileInteractively(string $answer, bool $deleted): void
+    {
+        $version = new Version('1233');
+        $this->metadataStorage->complete(new ExecutionResult($version, Direction::UP));
+
+        // The first answer is for the general warning, the second one for the missing migration file.
+        $this->commandTester->setInputs(['yes', $answer]);
+        self::assertSame(0, $this->commandTester->execute(['--delete' => true, 'version' => '1233']));
+
+        if ($deleted) {
+            self::assertStringContainsString('1233 deleted from the version table.', $this->commandTester->getDisplay());
+        } else {
+            self::assertStringNotContainsString('deleted from the version table.', $this->commandTester->getDisplay());
+        }
+
+        self::assertSame($deleted, ! $this->metadataStorage->getExecutedMigrations()->hasMigration($version));
+    }
+
     public function testDeleteMissingVersionThroughCommandAlias(): void
     {
         Helper::registerMigrationInstance($this->migrationRepository, new Version('1233'), self::createStub(AbstractMigration::class));
