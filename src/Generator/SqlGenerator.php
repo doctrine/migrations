@@ -14,10 +14,11 @@ use function array_unshift;
 use function count;
 use function get_class;
 use function implode;
+use function preg_match;
+use function preg_quote;
 use function preg_replace;
 use function sprintf;
 use function str_repeat;
-use function stripos;
 use function strlen;
 use function var_export;
 
@@ -52,7 +53,7 @@ class SqlGenerator
         foreach ($sql as $query) {
             if (
                 $storageConfiguration instanceof TableMetadataStorageConfiguration
-                && stripos($query, $storageConfiguration->getTableName()) !== false
+                && $this->refersToTable($query, $storageConfiguration->getTableName())
             ) {
                 continue;
             }
@@ -92,6 +93,15 @@ PHP
         }
 
         return implode("\n", $code);
+    }
+
+    /**
+     * Tells whether the query uses the given name as a whole identifier, so that tables or columns
+     * whose names merely contain it are not mistaken for it.
+     */
+    private function refersToTable(string $query, string $tableName): bool
+    {
+        return preg_match('/(?<![\\w$])' . preg_quote($tableName, '/') . '(?![\\w$])/i', $query) === 1;
     }
 
     private function formatQuery(string $query): string
