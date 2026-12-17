@@ -260,11 +260,36 @@ class MigrateCommandTest extends MigrationTestCase
             [true, false, null],
             [true, null, getcwd()],
             [true,  __DIR__ . '/_files', __DIR__ . '/_files'],
+            [true, '-', 'php://stdout'],
 
             [false, false, null],
             [false, null, getcwd()],
             [false,  __DIR__ . '/_files', __DIR__ . '/_files'],
         ];
+    }
+
+    public function testWriteSqlToStdoutSendsMessagesToStderr(): void
+    {
+        $migrator = self::createStub(DbalMigrator::class);
+        $migrator->method('migrate')->willReturn(['A']);
+        $this->dependencyFactory->setService(Migrator::class, $migrator);
+
+        $this->queryWriter
+            ->expects(self::once())
+            ->method('write')
+            ->with('php://stdout', 'up', ['A']);
+
+        $this->migrateCommandTester->execute(
+            [
+                '--write-sql' => '-',
+                '--dry-run' => true,
+            ],
+            ['interactive' => false, 'capture_stderr_separately' => true],
+        );
+
+        self::assertSame(0, $this->migrateCommandTester->getStatusCode());
+        self::assertSame('', $this->migrateCommandTester->getDisplay(true));
+        self::assertStringContainsString('[OK] Successfully migrated to version: A', $this->migrateCommandTester->getErrorOutput(true));
     }
 
     public function testExecuteMigrate(): void

@@ -16,6 +16,7 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Logger\ConsoleLogger;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Question\ChoiceQuestion;
 use Symfony\Component\Console\Style\StyleInterface;
@@ -81,6 +82,11 @@ abstract class DoctrineCommand extends Command
 
     protected function initialize(InputInterface $input, OutputInterface $output): void
     {
+        // Keep stdout clean for the SQL when it is written there
+        if ($output instanceof ConsoleOutputInterface && $input->hasOption('write-sql') && $input->getOption('write-sql') === '-') {
+            $output = $output->getErrorOutput();
+        }
+
         $this->io = new SymfonyStyle($input, $output);
 
         $configurationParameter = $input->getOption('configuration');

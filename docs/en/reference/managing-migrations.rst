@@ -350,6 +350,13 @@ Or it can be a directory and it will write the default filename to it:
 
     $ ./vendor/bin/doctrine-migrations migrate --write-sql=/path/to/directory
 
+Or it can be ``-`` to write the SQL to the standard output, in which case the other messages are written to the
+error output:
+
+.. code-block:: sh
+
+    $ ./vendor/bin/doctrine-migrations migrate --dry-run --write-sql=- | ssh db.example.com mysql my_database
+
 Managing the Version Table
 --------------------------
 
