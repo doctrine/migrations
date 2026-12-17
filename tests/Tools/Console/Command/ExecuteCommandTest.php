@@ -58,8 +58,9 @@ class ExecuteCommandTest extends MigrationTestCase
         $this->migrator
             ->expects(self::once())
             ->method('migrate')
-            ->willReturnCallback(static function (MigrationPlanList $planList, MigratorConfiguration $configuration) use ($dryRun): array {
-                self::assertSame($dryRun, $configuration->isDryRun());
+            ->willReturnCallback(static function (MigrationPlanList $planList, MigratorConfiguration $configuration) use ($dryRun, $arg): array {
+                // --write-sql implies --dry-run
+                self::assertSame($dryRun || $arg !== false, $configuration->isDryRun());
 
                 return ['A'];
             });

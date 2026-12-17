@@ -216,6 +216,19 @@ class MigrateCommandTest extends MigrationTestCase
         self::assertSame(3, $this->migrateCommandTester->getStatusCode());
     }
 
+    public function testWriteSqlDoesNotAskForConfirmation(): void
+    {
+        $migrator = self::createStub(DbalMigrator::class);
+        $migrator->method('migrate')->willReturn(['A']);
+        $this->dependencyFactory->setService(Migrator::class, $migrator);
+
+        $this->migrateCommandTester->setInputs(['no']);
+        $this->migrateCommandTester->execute(['--write-sql' => __DIR__ . '/_files']);
+
+        self::assertStringNotContainsString('Are you sure you wish to continue?', $this->migrateCommandTester->getDisplay(true));
+        self::assertSame(0, $this->migrateCommandTester->getStatusCode());
+    }
+
     #[DataProvider('getWriteSqlValues')]
     public function testExecuteWriteSql(bool $dryRun, bool|string|null $arg, string|null $path): void
     {
@@ -225,8 +238,9 @@ class MigrateCommandTest extends MigrationTestCase
 
         $migrator->expects(self::once())
             ->method('migrate')
-            ->willReturnCallback(static function (MigrationPlanList $planList, MigratorConfiguration $configuration) use ($dryRun): array {
-                self::assertSame($dryRun, $configuration->isDryRun());
+            ->willReturnCallback(static function (MigrationPlanList $planList, MigratorConfiguration $configuration) use ($dryRun, $arg): array {
+                // --write-sql implies --dry-run
+                self::assertSame($dryRun || $arg !== false, $configuration->isDryRun());
 
                 return ['A'];
             });

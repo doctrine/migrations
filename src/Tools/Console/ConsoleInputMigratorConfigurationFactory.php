@@ -20,7 +20,8 @@ class ConsoleInputMigratorConfigurationFactory implements MigratorConfigurationF
     public function getMigratorConfiguration(InputInterface $input): MigratorConfiguration
     {
         $timeAllQueries = $input->hasOption('query-time') ? (bool) $input->getOption('query-time') : false;
-        $dryRun         = $input->hasOption('dry-run') ? (bool) $input->getOption('dry-run') : false;
+        $dryRun         = ($input->hasOption('dry-run') && (bool) $input->getOption('dry-run'))
+            || ($input->hasOption('write-sql') && $input->getOption('write-sql') !== false);
         $allOrNothing   = $this->determineAllOrNothingValueFrom($input) ?? $this->configuration->isAllOrNothing();
 
         return (new MigratorConfiguration())
