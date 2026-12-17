@@ -373,4 +373,28 @@ Or you can delete that version:
 This command does not actually execute any migrations, it just adds or deletes the version from the version table where
 we track whether or not a migration version has been executed or not.
 
+Renaming the Namespace of Executed Migrations
+---------------------------------------------
+
+The version table records each executed migration by its fully qualified class name. When you move your migrations to
+another namespace, the ``status`` command lists the executed migrations as unavailable, and the ``migrate`` command
+treats the moved migrations as new and executes them again. Before you migrate, use the ``rename-namespace`` command to
+rename the namespace of the executed migrations in the version table:
+
+.. code-block:: sh
+
+    $ ./vendor/bin/doctrine-migrations rename-namespace 'MyProject\Migrations' 'MyProject\Database\Migrations'
+
+The command renames every executed migration whose class name starts with the old namespace, including migrations in
+nested namespaces, and keeps the time each migration was executed at and how long it took to execute. It renames
+nothing when the new name of a migration is already in the version table or is longer than the version column allows,
+and nothing when no executed migration is in the old namespace.
+
+.. caution::
+
+    The command removes each old version and adds the new one in two separate steps, without a transaction. Do not run
+    it while migrations are executed, and back up the version table before you run it.
+
+This command does not actually execute any migrations, it just renames the versions in the version table.
+
 :ref:`Next Chapter: Generating Migrations <generating-migrations>`
