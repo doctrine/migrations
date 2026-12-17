@@ -51,7 +51,7 @@ final class ExecuteCommand extends DoctrineCommand
                 'write-sql',
                 null,
                 InputOption::VALUE_OPTIONAL,
-                'The path to output the migration SQL file. Defaults to current working directory.',
+                'The path to output the migration SQL file, or - for stdout. Defaults to current working directory.',
                 false,
             )
             ->addOption(
@@ -138,6 +138,9 @@ EOT);
             : Direction::UP;
 
         $path = $input->getOption('write-sql') ?? getcwd();
+        if ($path === '-') {
+            $path = 'php://stdout';
+        }
 
         if (is_string($path) && ! $this->isPathWritable($path)) {
             $this->io->error(sprintf('The path "%s" not writeable!', $path));
@@ -176,7 +179,7 @@ EOT);
 
     private function isPathWritable(string $path): bool
     {
-        return is_writable($path) || is_dir($path) || is_writable(dirname($path));
+        return $path === 'php://stdout' || is_writable($path) || is_dir($path) || is_writable(dirname($path));
     }
 
     public function complete(CompletionInput $input, CompletionSuggestions $suggestions): void

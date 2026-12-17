@@ -94,6 +94,7 @@ class ExecuteCommandTest extends MigrationTestCase
             [true, null, getcwd()],
             [true,  __DIR__ . '/_files', __DIR__ . '/_files'],
             [true,  __DIR__ . '/_files/run.sql', __DIR__ . '/_files/run.sql'],
+            [true, '-', 'php://stdout'],
 
             [false, false, null],
             [false, null, getcwd()],
