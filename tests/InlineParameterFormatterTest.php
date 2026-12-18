@@ -66,6 +66,17 @@ class InlineParameterFormatterTest extends TestCase
         self::assertSame($expected, $result);
     }
 
+    public function testFormatNullParameters(): void
+    {
+        $params = [null, null, [1, null, 3]];
+        $types  = [ParameterType::INTEGER, ParameterType::NULL, ArrayParameterType::INTEGER];
+
+        self::assertSame(
+            'with parameters ([], [], [1, , 3])',
+            $this->parameterFormatter->formatParameters($params, $types),
+        );
+    }
+
     protected function setUp(): void
     {
         $connection = self::createStub(Connection::class);

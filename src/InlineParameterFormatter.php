@@ -88,14 +88,14 @@ final class InlineParameterFormatter implements ParameterFormatter
         );
     }
 
-    /** @param int[]|bool[]|string[]|float[]|array|int|string|float|bool $value */
-    private function parameterToString(array|int|string|float|bool $value): string
+    /** @param int[]|bool[]|string[]|float[]|array|int|string|float|bool|null $value */
+    private function parameterToString(array|int|string|float|bool|null $value): string
     {
         if (is_array($value)) {
             return implode(', ', array_map($this->parameterToString(...), $value));
         }
 
-        if (is_int($value) || is_string($value) || is_float($value)) {
+        if ($value === null || is_int($value) || is_string($value) || is_float($value)) {
             return (string) $value;
         }
 
