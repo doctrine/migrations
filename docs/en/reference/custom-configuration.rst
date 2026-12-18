@@ -154,19 +154,25 @@ For example, if you don't need a ``down`` migration your template could look lik
         public function up(Schema $schema): void
         {
             <up>
-        }
+        }<override>
     }
 
 Placeholders (words inside ``< >``) are replaced with correct code upon generation. All possible wildcards are:
 
-===============  ===============================================
+===============  =======================================================================
 Placeholder      Description
----------------  -----------------------------------------------
+---------------  -----------------------------------------------------------------------
 ``<namespace>``  Namespace of the class, e.g. ``App\Migrations``
 ``<className>``  Classname, e.g. ``Version20210212092730``
-``<up>``         SQL for migrating up
-``<down>``       SQL for migrating down
-===============  ===============================================
+``<up>``         PHP statements for migrating up
+``<down>``       PHP statements for migrating down
+``<override>``   Transaction method when ``transactional`` is false; otherwise empty
+===============  =======================================================================
+
+Keep ``<override>`` inside the class, after a method. When ``transactional`` is
+``false``, the generator expands it to an ``isTransactional(): bool`` method
+that returns ``false``. When ``transactional`` is ``true``, it expands to an
+empty string and the migration uses the inherited behavior.
 
 The custom template needs to be configured.
 
