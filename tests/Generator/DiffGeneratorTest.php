@@ -10,8 +10,10 @@ use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Comparator;
 use Doctrine\DBAL\Schema\NamedObject;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\SchemaConfig;
 use Doctrine\DBAL\Schema\SchemaDiff;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\Deprecations\Deprecation;
 use Doctrine\Migrations\Generator\DiffGenerator;
 use Doctrine\Migrations\Generator\Generator;
 use Doctrine\Migrations\Generator\SqlGenerator;
@@ -185,6 +187,49 @@ class DiffGeneratorTest extends TestCase
             ->willReturn('path2');
 
         self::assertSame('path2', $this->migrationDiffGenerator->generate('2345', null, false, false, 120, true, true));
+    }
+
+    public function testGenerateDeclaresDefaultNamespaceWithoutDeprecations(): void
+    {
+        $schemaConfig = new SchemaConfig();
+        $schemaConfig->setName('public');
+
+        // A table in the default namespace: Schema::_addTable() does not declare the namespace for it,
+        // so the diff generator has to declare it explicitly, otherwise the reverse diff emits a
+        // spurious CREATE SCHEMA.
+        $toSchema   = new Schema([new Table('public.table_name')], [], $schemaConfig);
+        $fromSchema = new Schema([], [], $schemaConfig);
+
+        $this->platform->method('supportsSchemas')->willReturn(true);
+
+        // keep every table so createToSchema() does not rebuild the schema and drop the namespace
+        $this->dbalConfiguration->method('getSchemaAssetsFilter')->willReturn(static fn () => true);
+
+        $this->schemaManager->method('createSchemaConfig')->willReturn($schemaConfig);
+        $this->schemaManager->method('introspectSchema')->willReturn($fromSchema);
+        $this->schemaProvider->method('createSchema')->willReturn($toSchema);
+
+        $comparator = $this->mockComparator(self::createStub(SchemaDiff::class));
+        $this->schemaManager->method('createComparator')->willReturn($comparator);
+
+        $this->migrationSqlGenerator->method('generate')->willReturnOnConsecutiveCalls('up', 'down');
+        $this->migrationGenerator->method('generateMigration')->willReturn('path');
+
+        Deprecation::disable();
+        Deprecation::enableTrackingDeprecations();
+        Deprecation::withoutDeduplication();
+
+        try {
+            $this->migrationDiffGenerator->generate('2345', null, false, false, 120, true);
+
+            self::assertSame(['public'], $toSchema->getNamespaces());
+
+            $triggered = Deprecation::getTriggeredDeprecations();
+            self::assertSame(0, $triggered['https://github.com/doctrine/dbal/pull/6734'] ?? 0);
+            self::assertSame(0, $triggered['https://github.com/doctrine/dbal/pull/7186'] ?? 0);
+        } finally {
+            Deprecation::disable();
+        }
     }
 
     public function testGenerateAppliesFilterOnMappedSchema(): void

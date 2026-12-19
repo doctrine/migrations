@@ -14,10 +14,12 @@ use Doctrine\DBAL\Schema\OptionallyNamedObject;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Generator\Exception\NoChangesDetected;
 use Doctrine\Migrations\Provider\SchemaProvider;
+use ReflectionProperty;
 
 use function class_exists;
 use function method_exists;
 use function preg_match;
+use function strtolower;
 
 /**
  * The DiffGenerator class is responsible for comparing two Doctrine\DBAL\Schema\Schema instances and generating a
@@ -74,17 +76,22 @@ class DiffGenerator
 
         $toSchema = $this->createToSchema();
 
-        // prior to DBAL 4.0, the schema name was set to the first element in the search path,
-        // which is not necessarily the default schema name
+        // DBAL 4 removed getSchemaSearchPaths(), so this block runs on DBAL 4, not "prior to DBAL 4.0"
+        // as the old comment claimed. The metadata schema must declare the default namespace, the same
+        // way introspectSchema() declares the namespaces of the database schema, otherwise the reverse
+        // diff emits a spurious CREATE SCHEMA in down().
         if (
             ! method_exists($this->schemaManager, 'getSchemaSearchPaths')
             && $this->platform->supportsSchemas()
         ) {
-            /** @phpstan-ignore method.deprecated */
-            $defaultNamespace = $toSchema->getName();
-            if ($defaultNamespace !== '') {
-                /* @phpstan-ignore method.deprecated */
-                $toSchema->createNamespace($defaultNamespace);
+            $defaultNamespace = $this->schemaManager->createSchemaConfig()->getName();
+            if ($defaultNamespace !== null) {
+                // DBAL >= 4.5 deprecated Schema::createNamespace() and the $namespaces constructor
+                // argument, but the comparator still matches on getNamespaces(), so populate the
+                // private $namespaces directly, the only remaining way.
+                $namespaces                                = (new ReflectionProperty(Schema::class, 'namespaces'))->getValue($toSchema);
+                $namespaces[strtolower($defaultNamespace)] = $defaultNamespace;
+                (new ReflectionProperty(Schema::class, 'namespaces'))->setValue($toSchema, $namespaces);
             }
         }
 
