@@ -5,18 +5,22 @@ declare(strict_types=1);
 namespace Doctrine\Migrations\Tests\Generator;
 
 use Doctrine\DBAL\Configuration as DBALConfiguration;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Comparator;
 use Doctrine\DBAL\Schema\NamedObject;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\SchemaConfig;
 use Doctrine\DBAL\Schema\SchemaDiff;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\Migrations\Generator\DiffGenerator;
+use Doctrine\Migrations\Generator\Exception\NoChangesDetected;
 use Doctrine\Migrations\Generator\Generator;
 use Doctrine\Migrations\Generator\SqlGenerator;
 use Doctrine\Migrations\Provider\SchemaProvider;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -54,7 +58,7 @@ class DiffGeneratorTest extends TestCase
                 ->setTables($table1, $table2, $table3)
                 ->create();
         } else {
-            $fromSchema = $this->createMock(Schema::class);
+            $fromSchema = new Schema();
             $toSchema   = $this->createMock(Schema::class);
 
             $toSchema->expects(self::once())
@@ -127,7 +131,7 @@ class DiffGeneratorTest extends TestCase
 
     public function testGenerateFromEmptySchema(): void
     {
-        $emptySchema = $this->createMock(Schema::class);
+        $emptySchema = new Schema();
         $toSchema    = $this->createMock(Schema::class);
 
         $this->dbalConfiguration->expects(self::never())
@@ -236,6 +240,46 @@ class DiffGeneratorTest extends TestCase
         self::assertSame(['some_schema.table1', 'some_schema.table2'], array_values($filteredTableNames));
     }
 
+    #[IgnoreDeprecations]
+    public function testNamespacesMissingFromMappedSchemaAreNotCreatedInDown(): void
+    {
+        $fromSchema = new Schema();
+        // @phpstan-ignore method.deprecated
+        $fromSchema->createNamespace('public');
+        // @phpstan-ignore method.deprecated
+        $fromSchema->createNamespace('partman');
+
+        $this->schemaManager->expects(self::once())
+            ->method('introspectSchema')
+            ->willReturn($fromSchema);
+
+        $this->schemaProvider->expects(self::once())
+            ->method('createSchema')
+            ->willReturn(new Schema());
+
+        $this->expectNoSqlOnPostgreSQL();
+
+        $this->migrationDiffGenerator->generate('Version1234', null);
+    }
+
+    public function testDefaultNamespaceIsNotCreatedFromEmptySchema(): void
+    {
+        $schemaConfig = new SchemaConfig();
+        $schemaConfig->setName('public');
+
+        $this->emptySchemaProvider->expects(self::once())
+            ->method('createSchema')
+            ->willReturn(new Schema([], [], $schemaConfig));
+
+        $this->schemaProvider->expects(self::once())
+            ->method('createSchema')
+            ->willReturn(new Schema([], [], $schemaConfig));
+
+        $this->expectNoSqlOnPostgreSQL();
+
+        $this->migrationDiffGenerator->generate('Version1234', null, fromEmptySchema: true);
+    }
+
     protected function setUp(): void
     {
         $this->dbalConfiguration      = $this->createMock(DBALConfiguration::class);
@@ -254,6 +298,33 @@ class DiffGeneratorTest extends TestCase
             $this->migrationSqlGenerator,
             $this->emptySchemaProvider,
         );
+    }
+
+    private function expectNoSqlOnPostgreSQL(): void
+    {
+        $platform = DriverManager::getConnection(['driver' => 'pdo_pgsql', 'serverVersion' => '16'])
+            ->getDatabasePlatform();
+
+        $this->schemaManager->expects(self::once())
+            ->method('createComparator')
+            ->willReturn(new Comparator($platform));
+
+        $this->migrationSqlGenerator->expects(self::exactly(2))
+            ->method('generate')
+            ->with([])
+            ->willReturn('');
+
+        $this->migrationDiffGenerator = new DiffGenerator(
+            $this->dbalConfiguration,
+            $this->schemaManager,
+            $this->schemaProvider,
+            $platform,
+            $this->migrationGenerator,
+            $this->migrationSqlGenerator,
+            $this->emptySchemaProvider,
+        );
+
+        $this->expectException(NoChangesDetected::class);
     }
 
     private function mockComparator(SchemaDiff $schemaDiff): Comparator
