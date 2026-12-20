@@ -21,6 +21,7 @@ use Symfony\Component\Console\Helper\HelperSet;
 use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Logger\ConsoleLogger;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -195,6 +196,38 @@ class DoctrineCommandTest extends MigrationTestCase
             {
                 $connection = $this->getDependencyFactory()->getConnection();
                 DoctrineCommandTest::assertSame($this->expectedConnection, $connection);
+
+                return 0;
+            }
+        };
+        $commandTester = new CommandTester($command);
+
+        $commandTester->execute(
+            ['--conn' => 'bar'],
+            ['interactive' => false],
+        );
+    }
+
+    public function testConsoleLoggerIsUsedWithCustomConnection(): void
+    {
+        $configuration = new Configuration();
+        $configuration->addMigrationsDirectory('DoctrineMigrations', sys_get_temp_dir());
+
+        $registry = new DoctrineRegistry([
+            'foo' => self::createStub(Connection::class),
+            'bar' => self::createStub(Connection::class),
+        ]);
+
+        $dependencyFactory = DependencyFactory::fromConnection(
+            new ExistingConfiguration($configuration),
+            ConnectionRegistryConnection::withSimpleDefault($registry),
+        );
+
+        $command       = new class ($dependencyFactory) extends DoctrineCommand
+        {
+            protected function execute(InputInterface $input, OutputInterface $output): int
+            {
+                DoctrineCommandTest::assertInstanceOf(ConsoleLogger::class, $this->getDependencyFactory()->getLogger());
 
                 return 0;
             }

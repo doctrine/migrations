@@ -98,24 +98,29 @@ abstract class DoctrineCommand extends Command
         }
 
         $dependencyFactory = $this->dependencyFactory;
+        $wasFrozen         = $dependencyFactory->isFrozen();
+
+        // The logger must be registered before setNamedEmOrConnection(): loading the configuration freezes the factory.
+        if (! $wasFrozen) {
+            $logger = new ConsoleLogger($output, [
+                LogLevel::EMERGENCY => OutputInterface::VERBOSITY_NORMAL,
+                LogLevel::ALERT => OutputInterface::VERBOSITY_NORMAL,
+                LogLevel::CRITICAL => OutputInterface::VERBOSITY_NORMAL,
+                LogLevel::ERROR => OutputInterface::VERBOSITY_NORMAL,
+                LogLevel::WARNING => OutputInterface::VERBOSITY_NORMAL,
+                LogLevel::NOTICE => OutputInterface::VERBOSITY_NORMAL,
+                LogLevel::INFO => OutputInterface::VERBOSITY_VERBOSE,
+                LogLevel::DEBUG => OutputInterface::VERBOSITY_VERY_VERBOSE,
+            ]);
+            $dependencyFactory->setService(LoggerInterface::class, $logger);
+        }
 
         $this->setNamedEmOrConnection($input);
 
-        if ($dependencyFactory->isFrozen()) {
+        if ($wasFrozen) {
             return;
         }
 
-        $logger = new ConsoleLogger($output, [
-            LogLevel::EMERGENCY => OutputInterface::VERBOSITY_NORMAL,
-            LogLevel::ALERT => OutputInterface::VERBOSITY_NORMAL,
-            LogLevel::CRITICAL => OutputInterface::VERBOSITY_NORMAL,
-            LogLevel::ERROR => OutputInterface::VERBOSITY_NORMAL,
-            LogLevel::WARNING => OutputInterface::VERBOSITY_NORMAL,
-            LogLevel::NOTICE => OutputInterface::VERBOSITY_NORMAL,
-            LogLevel::INFO => OutputInterface::VERBOSITY_VERBOSE,
-            LogLevel::DEBUG => OutputInterface::VERBOSITY_VERY_VERBOSE,
-        ]);
-        $dependencyFactory->setService(LoggerInterface::class, $logger);
         $dependencyFactory->freeze();
     }
 
