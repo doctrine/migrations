@@ -9,12 +9,14 @@ use Doctrine\Migrations\Configuration\Configuration;
 use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
 use Doctrine\Migrations\Configuration\Migration\ExistingConfiguration;
 use Doctrine\Migrations\DependencyFactory;
+use Doctrine\Migrations\Exception\UnknownMigrationVersion;
 use Doctrine\Migrations\Metadata\ExecutedMigrationsList;
 use Doctrine\Migrations\Metadata\Storage\MetadataStorage;
 use Doctrine\Migrations\MigrationsRepository;
 use Doctrine\Migrations\Tests\Helper;
 use Doctrine\Migrations\Tests\MigrationTestCase;
 use Doctrine\Migrations\Tools\Console\Command\VersionCommand;
+use Doctrine\Migrations\Tools\Console\Exception\InvalidOptionUsage;
 use Doctrine\Migrations\Version\Direction;
 use Doctrine\Migrations\Version\ExecutionResult;
 use Doctrine\Migrations\Version\Version;
@@ -194,6 +196,56 @@ class MigrationVersionTest extends MigrationTestCase
         self::assertFalse($executed->hasMigration(new Version('1235')));
         self::assertFalse($executed->hasMigration(new Version('1239')));
         self::assertTrue($executed->hasMigration(new Version('1240')));
+    }
+
+    /** @param array<string, bool|string> $options */
+    #[TestWith([['--add' => true, '--range-from' => '1233', '--range-to' => '9999'], '9999'])]
+    #[TestWith([['--add' => true, '--range-from' => '9999', '--range-to' => '1235'], '9999'])]
+    #[TestWith([['--delete' => true, '--range-from' => '1233', '--range-to' => '9999'], '9999'])]
+    #[TestWith([['--delete' => true, '--range-from' => '9999', '--range-to' => '1235'], '9999'])]
+    public function testRangeWithUnknownVersionChangesNothing(array $options, string $unknownVersion): void
+    {
+        $this->registerMigrationsAndExecuteSecondOne();
+
+        try {
+            $this->commandTester->execute($options, ['interactive' => false]);
+            self::fail('An unknown version in the range should be refused.');
+        } catch (UnknownMigrationVersion $exception) {
+            self::assertStringContainsString($unknownVersion, $exception->getMessage());
+        }
+
+        $this->assertOnlySecondMigrationIsExecuted();
+    }
+
+    #[TestWith(['--add'])]
+    #[TestWith(['--delete'])]
+    public function testReversedRangeChangesNothing(string $action): void
+    {
+        $this->registerMigrationsAndExecuteSecondOne();
+
+        try {
+            $this->commandTester->execute(
+                [$action => true, '--range-from' => '1235', '--range-to' => '1233'],
+                ['interactive' => false],
+            );
+            self::fail('A reversed range should be refused.');
+        } catch (InvalidOptionUsage $exception) {
+            self::assertSame('The --range-from version should not come after the --range-to version.', $exception->getMessage());
+        }
+
+        $this->assertOnlySecondMigrationIsExecuted();
+    }
+
+    public function testRangeWithSameVersionOnBothSides(): void
+    {
+        $this->registerMigrationsAndExecuteSecondOne();
+
+        $this->commandTester->execute(
+            ['--delete' => true, '--range-from' => '1234', '--range-to' => '1234'],
+            ['interactive' => false],
+        );
+
+        self::assertCount(0, $this->metadataStorage->getExecutedMigrations());
     }
 
     /**
@@ -522,5 +574,22 @@ class MigrationVersionTest extends MigrationTestCase
         self::assertSame(0, $this->commandTester->execute(['--add' => true, '--delete' => true, 'version' => '1233'], ['interactive' => false]));
         self::assertTrue($this->metadataStorage->getExecutedMigrations()->hasMigration($version));
         self::assertStringContainsString('1233 added to the version table.', $this->commandTester->getDisplay());
+    }
+
+    private function registerMigrationsAndExecuteSecondOne(): void
+    {
+        $migration = self::createStub(AbstractMigration::class);
+        foreach (['1233', '1234', '1235'] as $version) {
+            Helper::registerMigrationInstance($this->migrationRepository, new Version($version), $migration);
+        }
+
+        $this->metadataStorage->complete(new ExecutionResult(new Version('1234')));
+    }
+
+    private function assertOnlySecondMigrationIsExecuted(): void
+    {
+        $executed = $this->metadataStorage->getExecutedMigrations();
+        self::assertCount(1, $executed);
+        self::assertTrue($executed->hasMigration(new Version('1234')));
     }
 }
