@@ -164,6 +164,12 @@ EOT);
         } elseif ($affectedVersion !== null) {
             $this->mark($input, new Version($affectedVersion), false, $executedMigrations);
         } elseif ($rangeFromOption !== null && $rangeToOption !== null) {
+            foreach ([$rangeFromOption, $rangeToOption] as $rangeVersion) {
+                if (! $availableVersions->hasMigration(new Version($rangeVersion))) {
+                    throw UnknownMigrationVersion::new($rangeVersion);
+                }
+            }
+
             $migrate = false;
             foreach ($availableVersions->getItems() as $availableMigration) {
                 if ((string) $availableMigration->getVersion() === $rangeFromOption) {
@@ -175,6 +181,12 @@ EOT);
                 }
 
                 if ((string) $availableMigration->getVersion() === $rangeToOption) {
+                    if (! $migrate) {
+                        throw InvalidOptionUsage::new(
+                            'The --range-from version should not come after the --range-to version.',
+                        );
+                    }
+
                     break;
                 }
             }
