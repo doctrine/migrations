@@ -271,7 +271,7 @@ class DoctrineCommandTest extends MigrationTestCase
 
             protected function execute(InputInterface $input, OutputInterface $output): int
             {
-                DoctrineCommandTest::assertSame($this->getNamespace($input, $output), 'DoctrineMigrations');
+                DoctrineCommandTest::assertSame('DoctrineMigrations', $this->getNamespace($input, $output));
 
                 return DoctrineCommand::SUCCESS;
             }
@@ -359,7 +359,7 @@ class DoctrineCommandTest extends MigrationTestCase
 
             protected function execute(InputInterface $input, OutputInterface $output): int
             {
-                DoctrineCommandTest::assertSame($this->getNamespace($input, $output), 'DoctrineMigrations');
+                DoctrineCommandTest::assertSame('DoctrineMigrations', $this->getNamespace($input, $output));
 
                 return DoctrineCommand::SUCCESS;
             }
@@ -400,7 +400,7 @@ class DoctrineCommandTest extends MigrationTestCase
 
             protected function execute(InputInterface $input, OutputInterface $output): int
             {
-                DoctrineCommandTest::assertSame($this->getNamespace($input, $output), 'DoctrineMigrationsTwo');
+                DoctrineCommandTest::assertSame('DoctrineMigrationsTwo', $this->getNamespace($input, $output));
 
                 return DoctrineCommand::SUCCESS;
             }
