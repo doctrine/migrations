@@ -8,7 +8,6 @@ use Doctrine\Migrations\Finder\RecursiveRegexFinder;
 use InvalidArgumentException;
 
 use function count;
-use function in_array;
 use function is_link;
 use function sort;
 
@@ -49,7 +48,7 @@ class RecursiveRegexFinderTest extends FinderTestCase
 
         self::assertCount(count($tests), $migrations);
         foreach ($tests as $fqcn) {
-            self::assertTrue(in_array($fqcn, $migrations, true));
+            self::assertContains($fqcn, $migrations);
         }
 
         self::assertArrayNotHasKey('InvalidVersion20150502000002', $migrations);

@@ -44,7 +44,7 @@ class BoxPharCompileTest extends TestCase
         );
 
         assert($doctrinePharPath !== false);
-        self::assertTrue(file_exists($doctrinePharPath));
+        self::assertFileExists($doctrinePharPath);
 
         $successful = true;
 
