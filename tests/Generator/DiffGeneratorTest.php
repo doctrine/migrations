@@ -135,7 +135,7 @@ class DiffGeneratorTest extends TestCase
 
         $this->dbalConfiguration->expects(self::once())
             ->method('getSchemaAssetsFilter')
-            ->willReturn(static fn () => true);
+            ->willReturn(static fn (): bool => true);
 
         $toSchema->method('getTables')
             ->willReturn([new Table('table_name')]);
@@ -227,7 +227,7 @@ class DiffGeneratorTest extends TestCase
 
         $filteredTableNames = array_map(
             /** @phpstan-ignore instanceof.alwaysTrue */
-            static fn (Table $table) => $table instanceof NamedObject ?
+            static fn (Table $table): string => $table instanceof NamedObject ?
             $table->getObjectName()->toString() :
             $table->getName(),
             $toSchema->getTables(),
