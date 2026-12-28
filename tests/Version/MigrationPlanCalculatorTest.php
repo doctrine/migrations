@@ -38,20 +38,17 @@ final class MigrationPlanCalculatorTest extends TestCase
     /** @var MetadataStorage&MockObject */
     private MetadataStorage $metadataStorage;
 
-    /** @var AbstractMigration&Stub */
-    private AbstractMigration $abstractMigration;
-
     protected function setUp(): void
     {
-        $this->abstractMigration       = self::createStub(AbstractMigration::class);
+        $abstractMigration             = self::createStub(AbstractMigration::class);
         $this->migrationRepository     = self::createStub(MigrationsRepository::class);
         $this->metadataStorage         = $this->createMock(MetadataStorage::class);
         $this->migrationPlanCalculator = new SortedMigrationPlanCalculator($this->migrationRepository, $this->metadataStorage, new AlphabeticalComparator());
 
         $m = [
-            'B' => new AvailableMigration(new Version('B'), $this->abstractMigration),
-            'A' => new AvailableMigration(new Version('A'), $this->abstractMigration),
-            'C' => new AvailableMigration(new Version('C'), $this->abstractMigration),
+            'B' => new AvailableMigration(new Version('B'), $abstractMigration),
+            'A' => new AvailableMigration(new Version('A'), $abstractMigration),
+            'C' => new AvailableMigration(new Version('C'), $abstractMigration),
         ];
 
         $migrationList = new AvailableMigrationsSet($m);

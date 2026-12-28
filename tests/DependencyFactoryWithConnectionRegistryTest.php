@@ -10,7 +10,6 @@ use Doctrine\Migrations\Configuration\Connection\ConnectionRegistryConnection;
 use Doctrine\Migrations\Configuration\Migration\ExistingConfiguration;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Tests\Stub\DoctrineRegistry;
-use Doctrine\Persistence\AbstractManagerRegistry;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 
@@ -25,8 +24,6 @@ final class DependencyFactoryWithConnectionRegistryTest extends MigrationTestCas
 
     private Configuration $configuration;
 
-    private AbstractManagerRegistry $registry;
-
     private DependencyFactory $di;
 
     public function setUp(): void
@@ -35,11 +32,11 @@ final class DependencyFactoryWithConnectionRegistryTest extends MigrationTestCas
 
         $this->connection1 = $this->createMock(Connection::class);
         $this->connection2 = $this->createMock(Connection::class);
-        $this->registry    = new DoctrineRegistry(['foo' => $this->connection1, 'bar' => $this->connection2], []);
+        $registry          = new DoctrineRegistry(['foo' => $this->connection1, 'bar' => $this->connection2], []);
 
         $this->di = DependencyFactory::fromConnection(
             new ExistingConfiguration($this->configuration),
-            ConnectionRegistryConnection::withSimpleDefault($this->registry),
+            ConnectionRegistryConnection::withSimpleDefault($registry),
         );
     }
 

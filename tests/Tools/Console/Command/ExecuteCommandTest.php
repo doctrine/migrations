@@ -41,8 +41,6 @@ class ExecuteCommandTest extends MigrationTestCase
 {
     private ExecuteCommand $executeCommand;
 
-    private DependencyFactory $dependencyFactory;
-
     private CommandTester $executeCommandTester;
 
     private MockObject $migrator;
@@ -257,13 +255,13 @@ class ExecuteCommandTest extends MigrationTestCase
         $configuration->setMetadataStorageConfiguration(new TableMetadataStorageConfiguration());
         $configuration->addMigrationsDirectory('DoctrineMigrations', sys_get_temp_dir());
 
-        $this->dependencyFactory = DependencyFactory::fromConnection(new ExistingConfiguration($configuration), new ExistingConnection($connection));
+        $dependencyFactory = DependencyFactory::fromConnection(new ExistingConfiguration($configuration), new ExistingConnection($connection));
 
-        $this->dependencyFactory->setService(Migrator::class, $this->migrator);
-        $this->dependencyFactory->setService(MigrationPlanCalculator::class, $this->planCalculator);
-        $this->dependencyFactory->setService(QueryWriter::class, $this->queryWriter);
+        $dependencyFactory->setService(Migrator::class, $this->migrator);
+        $dependencyFactory->setService(MigrationPlanCalculator::class, $this->planCalculator);
+        $dependencyFactory->setService(QueryWriter::class, $this->queryWriter);
 
-        $this->executeCommand = new ExecuteCommand($this->dependencyFactory);
+        $this->executeCommand = new ExecuteCommand($dependencyFactory);
 
         $this->executeCommandTester = new CommandTester($this->executeCommand);
     }

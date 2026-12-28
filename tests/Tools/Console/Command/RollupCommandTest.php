@@ -22,8 +22,6 @@ final class RollupCommandTest extends TestCase
     /** @var Rollup&MockObject */
     private Rollup $rollup;
 
-    private RollupCommand $rollupCommand;
-
     private CommandTester $rollupCommandTest;
 
     public function testExecute(): void
@@ -85,7 +83,7 @@ final class RollupCommandTest extends TestCase
     {
         $this->rollup            = $this->createMock(Rollup::class);
         $this->dependencyFactory = $this->createMock(DependencyFactory::class);
-        $this->rollupCommand     = new RollupCommand($this->dependencyFactory);
-        $this->rollupCommandTest = new CommandTester($this->rollupCommand);
+        $rollupCommand           = new RollupCommand($this->dependencyFactory);
+        $this->rollupCommandTest = new CommandTester($rollupCommand);
     }
 }

@@ -26,8 +26,6 @@ use function trim;
 
 class LatestCommandTest extends MigrationTestCase
 {
-    private LatestCommand $command;
-
     private MigrationsRepository $migrationRepository;
 
     private MetadataStorage $metadataStorage;
@@ -51,8 +49,8 @@ class LatestCommandTest extends MigrationTestCase
         $this->metadataStorage     = $dependencyFactory->getMetadataStorage();
         $this->metadataStorage->ensureInitialized();
 
-        $this->command       = new LatestCommand($dependencyFactory);
-        $this->commandTester = new CommandTester($this->command);
+        $command             = new LatestCommand($dependencyFactory);
+        $this->commandTester = new CommandTester($command);
     }
 
     public function testExecute(): void

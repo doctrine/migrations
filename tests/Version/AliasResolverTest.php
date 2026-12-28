@@ -22,8 +22,6 @@ use Doctrine\Migrations\Version\DefaultAliasResolver;
 use Doctrine\Migrations\Version\Direction;
 use Doctrine\Migrations\Version\ExecutionResult;
 use Doctrine\Migrations\Version\MigrationFactory;
-use Doctrine\Migrations\Version\MigrationPlanCalculator;
-use Doctrine\Migrations\Version\MigrationStatusCalculator;
 use Doctrine\Migrations\Version\SortedMigrationPlanCalculator;
 use Doctrine\Migrations\Version\Version;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,13 +34,9 @@ final class AliasResolverTest extends TestCase
 {
     private MigrationsRepository $migrationRepository;
 
-    private MigrationPlanCalculator $migrationPlanCalculator;
-
     private DefaultAliasResolver $versionAliasResolver;
 
     private TableMetadataStorage $metadataStorage;
-
-    private MigrationStatusCalculator $statusCalculator;
 
     /** @param class-string<Throwable>|null $expectedException */
     #[DataProvider('getAliases')]
@@ -144,17 +138,17 @@ final class AliasResolverTest extends TestCase
         $this->metadataStorage = new TableMetadataStorage($conn, new AlphabeticalComparator());
         $this->metadataStorage->ensureInitialized();
 
-        $this->migrationPlanCalculator = new SortedMigrationPlanCalculator(
+        $migrationPlanCalculator = new SortedMigrationPlanCalculator(
             $this->migrationRepository,
             $this->metadataStorage,
             new AlphabeticalComparator(),
         );
 
-        $this->statusCalculator     = new CurrentMigrationStatusCalculator($this->migrationPlanCalculator, $this->metadataStorage);
+        $statusCalculator           = new CurrentMigrationStatusCalculator($migrationPlanCalculator, $this->metadataStorage);
         $this->versionAliasResolver = new DefaultAliasResolver(
-            $this->migrationPlanCalculator,
+            $migrationPlanCalculator,
             $this->metadataStorage,
-            $this->statusCalculator,
+            $statusCalculator,
         );
     }
 
