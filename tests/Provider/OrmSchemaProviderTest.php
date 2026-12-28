@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Doctrine\Migrations\Tests\Provider;
 
-use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\Provider\OrmSchemaProvider;
 use Doctrine\Migrations\Tests\MigrationTestCase;
 use Doctrine\ORM\Configuration;
 use Doctrine\ORM\EntityManager;
-use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\Driver\XmlDriver;
 use Doctrine\ORM\ORMSetup;
 use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
@@ -24,11 +22,7 @@ use const PHP_VERSION_ID;
  */
 class OrmSchemaProviderTest extends MigrationTestCase
 {
-    private Connection $conn;
-
     private Configuration $config;
-
-    private EntityManagerInterface $entityManager;
 
     private OrmSchemaProvider $ormProvider;
 
@@ -70,8 +64,8 @@ class OrmSchemaProviderTest extends MigrationTestCase
 
         $this->config->setClassMetadataFactoryName(ClassMetadataFactory::class);
 
-        $this->conn          = $this->getSqliteConnection();
-        $this->entityManager = new EntityManager($this->conn, $this->config);
-        $this->ormProvider   = new OrmSchemaProvider($this->entityManager);
+        $conn              = $this->getSqliteConnection();
+        $entityManager     = new EntityManager($conn, $this->config);
+        $this->ormProvider = new OrmSchemaProvider($entityManager);
     }
 }

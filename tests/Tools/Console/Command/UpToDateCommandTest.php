@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Doctrine\Migrations\Tests\Tools\Console\Command;
 
 use DateTimeImmutable;
-use Doctrine\DBAL\Connection;
 use Doctrine\Migrations\AbstractMigration;
 use Doctrine\Migrations\Configuration\Configuration;
 use Doctrine\Migrations\Configuration\Connection\ExistingConnection;
@@ -37,33 +36,27 @@ class UpToDateCommandTest extends MigrationTestCase
 
     private CommandTester $commandTester;
 
-    private UpToDateCommand $command;
-
-    private Connection $conn;
-
-    private TableMetadataStorageConfiguration $metadataConfig;
-
     protected function setUp(): void
     {
-        $this->metadataConfig = new TableMetadataStorageConfiguration();
+        $metadataConfig = new TableMetadataStorageConfiguration();
 
         $configuration = new Configuration();
-        $configuration->setMetadataStorageConfiguration($this->metadataConfig);
+        $configuration->setMetadataStorageConfiguration($metadataConfig);
         $configuration->addMigrationsDirectory('DoctrineMigrations', sys_get_temp_dir());
 
-        $this->conn = $this->getSqliteConnection();
+        $conn = $this->getSqliteConnection();
 
         $dependencyFactory = DependencyFactory::fromConnection(
             new ExistingConfiguration($configuration),
-            new ExistingConnection($this->conn),
+            new ExistingConnection($conn),
         );
 
         $this->migrationRepository = $dependencyFactory->getMigrationRepository();
         $this->metadataStorage     = $dependencyFactory->getMetadataStorage();
         $this->metadataStorage->ensureInitialized();
 
-        $this->command       = new UpToDateCommand($dependencyFactory);
-        $this->commandTester = new CommandTester($this->command);
+        $command             = new UpToDateCommand($dependencyFactory);
+        $this->commandTester = new CommandTester($command);
     }
 
     /**

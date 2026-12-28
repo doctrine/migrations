@@ -43,9 +43,6 @@ final class DiffCommandTest extends TestCase
 
     private DiffCommand $diffCommand;
 
-    /** @var DependencyFactory&MockObject */
-    private DependencyFactory $dependencyFactory;
-
     private CommandTester $diffCommandTester;
 
     /** @var ClassNameGenerator&MockObject */
@@ -244,26 +241,26 @@ final class DiffCommandTest extends TestCase
         $this->configuration             = new Configuration();
         $this->configuration->addMigrationsDirectory('FooNs', sys_get_temp_dir());
 
-        $this->dependencyFactory = $this->createMock(DependencyFactory::class);
+        $dependencyFactory = $this->createMock(DependencyFactory::class);
 
         $this->classNameGenerator = $this->createMock(ClassNameGenerator::class);
 
-        $this->dependencyFactory
+        $dependencyFactory
             ->method('getClassNameGenerator')
             ->willReturn($this->classNameGenerator);
 
-        $this->dependencyFactory
+        $dependencyFactory
             ->method('getConfiguration')
             ->willReturn($this->configuration);
 
-        $this->dependencyFactory
+        $dependencyFactory
             ->method('getDiffGenerator')
             ->willReturn($this->migrationDiffGenerator);
 
-        $this->dependencyFactory->method('getMigrationStatusCalculator')
+        $dependencyFactory->method('getMigrationStatusCalculator')
             ->willReturn($this->migrationStatusCalculator);
 
-        $this->diffCommand       = new DiffCommand($this->dependencyFactory);
+        $this->diffCommand       = new DiffCommand($dependencyFactory);
         $this->diffCommandTester = new CommandTester($this->diffCommand);
     }
 }

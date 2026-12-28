@@ -45,8 +45,6 @@ class TableMetadataStorageTest extends TestCase
 {
     private Connection $connection;
 
-    private Configuration $connectionConfig;
-
     private TableMetadataStorage $storage;
 
     private TableMetadataStorageConfiguration $config;
@@ -65,10 +63,10 @@ class TableMetadataStorageTest extends TestCase
 
     public function setUp(): void
     {
-        $this->connectionConfig = new Configuration();
-        $this->testLogger       = new TestLogger();
-        $this->connectionConfig->setMiddlewares([new Middleware($this->testLogger)]);
-        $this->connection    = $this->getSqliteConnection($this->connectionConfig);
+        $connectionConfig = new Configuration();
+        $this->testLogger = new TestLogger();
+        $connectionConfig->setMiddlewares([new Middleware($this->testLogger)]);
+        $this->connection    = $this->getSqliteConnection($connectionConfig);
         $this->schemaManager = $this->connection->createSchemaManager();
 
         $this->config  = new TableMetadataStorageConfiguration();

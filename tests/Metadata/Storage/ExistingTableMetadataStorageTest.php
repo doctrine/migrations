@@ -7,8 +7,6 @@ namespace Doctrine\Migrations\Tests\Metadata\Storage;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Connections\PrimaryReadReplicaConnection;
 use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Platforms\AbstractPlatform;
-use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Name\OptionallyQualifiedName;
 use Doctrine\DBAL\Schema\Name\UnqualifiedName;
@@ -19,7 +17,6 @@ use Doctrine\Migrations\FilesystemMigrationsRepository;
 use Doctrine\Migrations\Finder\RecursiveRegexFinder;
 use Doctrine\Migrations\Metadata\Storage\TableMetadataStorage;
 use Doctrine\Migrations\Metadata\Storage\TableMetadataStorageConfiguration;
-use Doctrine\Migrations\MigrationsRepository;
 use Doctrine\Migrations\Tests\Helper;
 use Doctrine\Migrations\Version\AlphabeticalComparator;
 use Doctrine\Migrations\Version\MigrationFactory;
@@ -40,11 +37,6 @@ class ExistingTableMetadataStorageTest extends TestCase
 
     private TableMetadataStorageConfiguration $config;
 
-    /** @var AbstractSchemaManager<AbstractPlatform> */
-    private AbstractSchemaManager $schemaManager;
-
-    private MigrationsRepository $migrationRepository;
-
     private function getSqliteConnection(): Connection
     {
         $params = ['driver' => 'pdo_sqlite', 'memory' => true];
@@ -54,18 +46,18 @@ class ExistingTableMetadataStorageTest extends TestCase
 
     public function setUp(): void
     {
-        $this->connection    = $this->getSqliteConnection();
-        $this->schemaManager = $this->connection->createSchemaManager();
+        $this->connection = $this->getSqliteConnection();
+        $schemaManager    = $this->connection->createSchemaManager();
 
-        $migration                 = self::createStub(AbstractMigration::class);
-        $versionFactory            = self::createStub(MigrationFactory::class);
-        $this->migrationRepository = new FilesystemMigrationsRepository(
+        $migration           = self::createStub(AbstractMigration::class);
+        $versionFactory      = self::createStub(MigrationFactory::class);
+        $migrationRepository = new FilesystemMigrationsRepository(
             [],
             [],
             new RecursiveRegexFinder('#.*\\.php$#i'),
             $versionFactory,
         );
-        Helper::registerMigrationInstance($this->migrationRepository, new Version('Foo\\5678'), $migration);
+        Helper::registerMigrationInstance($migrationRepository, new Version('Foo\\5678'), $migration);
 
         $this->config = new TableMetadataStorageConfiguration();
 
@@ -73,7 +65,7 @@ class ExistingTableMetadataStorageTest extends TestCase
             $this->connection,
             new AlphabeticalComparator(),
             $this->config,
-            $this->migrationRepository,
+            $migrationRepository,
         );
 
         // create partial table
@@ -113,7 +105,7 @@ class ExistingTableMetadataStorageTest extends TestCase
             }
         }
 
-        $this->schemaManager->createTable($table);
+        $schemaManager->createTable($table);
     }
 
     public function testPrimaryReadReplicaConnectionGetsConnected(): void

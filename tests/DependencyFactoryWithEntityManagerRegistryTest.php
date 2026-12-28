@@ -11,7 +11,6 @@ use Doctrine\Migrations\Configuration\Migration\ExistingConfiguration;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\Migrations\Tests\Stub\DoctrineRegistry;
 use Doctrine\ORM\EntityManager;
-use Doctrine\Persistence\AbstractManagerRegistry;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 
@@ -31,8 +30,6 @@ final class DependencyFactoryWithEntityManagerRegistryTest extends MigrationTest
     private EntityManager $em2;
 
     private Configuration $configuration;
-
-    private AbstractManagerRegistry $registry;
 
     private DependencyFactory $di;
 
@@ -54,11 +51,11 @@ final class DependencyFactoryWithEntityManagerRegistryTest extends MigrationTest
             ->method('getConnection')
             ->willReturn($this->connection2);
 
-        $this->registry = new DoctrineRegistry([], ['foo' => $this->em1, 'bar' => $this->em2]);
+        $registry = new DoctrineRegistry([], ['foo' => $this->em1, 'bar' => $this->em2]);
 
         $this->di = DependencyFactory::fromEntityManager(
             new ExistingConfiguration($this->configuration),
-            ManagerRegistryEntityManager::withSimpleDefault($this->registry),
+            ManagerRegistryEntityManager::withSimpleDefault($registry),
         );
     }
 

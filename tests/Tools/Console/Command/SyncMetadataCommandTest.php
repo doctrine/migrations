@@ -13,13 +13,8 @@ use Symfony\Component\Console\Tester\CommandTester;
 
 final class SyncMetadataCommandTest extends TestCase
 {
-    /** @var DependencyFactory&MockObject */
-    private DependencyFactory $dependencyFactory;
-
     /** @var MetadataStorage&MockObject */
     private MetadataStorage $storage;
-
-    private SyncMetadataCommand $storageCommand;
 
     private CommandTester $storageCommandTester;
 
@@ -37,16 +32,16 @@ final class SyncMetadataCommandTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->storage           = $this->createMock(MetadataStorage::class);
-        $this->dependencyFactory = $this->createMock(DependencyFactory::class);
+        $this->storage     = $this->createMock(MetadataStorage::class);
+        $dependencyFactory = $this->createMock(DependencyFactory::class);
 
-        $this->dependencyFactory
+        $dependencyFactory
             ->expects(self::once())
             ->method('getMetadataStorage')
             ->willReturn($this->storage);
 
-        $this->storageCommand = new SyncMetadataCommand($this->dependencyFactory);
+        $storageCommand = new SyncMetadataCommand($dependencyFactory);
 
-        $this->storageCommandTester = new CommandTester($this->storageCommand);
+        $this->storageCommandTester = new CommandTester($storageCommand);
     }
 }
