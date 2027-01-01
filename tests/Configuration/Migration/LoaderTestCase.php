@@ -69,6 +69,13 @@ abstract class LoaderTestCase extends TestCase
         self::assertSame('template.tpl', $config->getCustomTemplate());
     }
 
+    public function testNonTransactional(): void
+    {
+        $config = $this->load('non_transactional');
+
+        self::assertFalse($config->isTransactional());
+    }
+
     public function testConfigurationWithInvalidOption(): void
     {
         $this->expectException(InvalidConfigurationKey::class);

@@ -24,6 +24,13 @@ class XmlLoaderTest extends LoaderTestCase
         $this->load('invalid');
     }
 
+    public function testNonBooleanTransactional(): void
+    {
+        $this->expectException(XmlNotValid::class);
+
+        $this->load('transactional_invalid');
+    }
+
     public function testMalformed(): void
     {
         $this->expectException(XmlNotValid::class);
