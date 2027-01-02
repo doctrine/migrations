@@ -9,15 +9,25 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractAsset;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
 use Doctrine\DBAL\Schema\ComparatorConfig;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
 use Doctrine\DBAL\Schema\NamedObject;
 use Doctrine\DBAL\Schema\OptionallyNamedObject;
 use Doctrine\DBAL\Schema\Schema;
+use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Schema\TableEditor;
 use Doctrine\Migrations\Generator\Exception\NoChangesDetected;
 use Doctrine\Migrations\Provider\SchemaProvider;
 
+use function array_map;
+use function array_values;
 use function class_exists;
+use function crc32;
+use function dechex;
+use function implode;
 use function method_exists;
 use function preg_match;
+use function strtoupper;
+use function substr;
 
 /**
  * The DiffGenerator class is responsible for comparing two Doctrine\DBAL\Schema\Schema instances and generating a
@@ -72,7 +82,7 @@ class DiffGenerator
             ? $this->createEmptySchema()
             : $this->createFromSchema();
 
-        $toSchema = $this->createToSchema();
+        $toSchema = $this->nameForeignKeys($this->createToSchema());
 
         // prior to DBAL 4.0, the schema name was set to the first element in the search path,
         // which is not necessarily the default schema name
@@ -165,5 +175,64 @@ class DiffGenerator
         }
 
         return $toSchema;
+    }
+
+    /**
+     * Names the foreign keys that have no name. Otherwise, the database would choose the names when executing the "up"
+     * migration, and the "down" migration would not know what to drop.
+     */
+    private function nameForeignKeys(Schema $schema): Schema
+    {
+        // @phpstan-ignore-next-line function.alreadyNarrowedType
+        if (! method_exists(Schema::class, 'edit')) { // doctrine/dbal < 4.5
+            return $schema;
+        }
+
+        foreach ($schema->getTables() as $table) {
+            $foreignKeys      = array_values($table->getForeignKeys());
+            $namedForeignKeys = array_map(
+                fn (ForeignKeyConstraint $foreignKey): ForeignKeyConstraint => $foreignKey->getObjectName() === null
+                    ? $foreignKey->edit()->setUnquotedName($this->generateForeignKeyName($table, $foreignKey))->create()
+                    : $foreignKey,
+                $foreignKeys,
+            );
+
+            if ($namedForeignKeys === $foreignKeys) {
+                continue;
+            }
+
+            $schema = $schema->edit()
+                ->modifyTable(
+                    $table->getObjectName(),
+                    static function (TableEditor $editor) use ($namedForeignKeys): void {
+                        $editor->setForeignKeyConstraints(...$namedForeignKeys);
+                    },
+                )
+                ->create();
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Generates the name that DBAL gives to the foreign keys created without the editors.
+     *
+     * @return non-empty-string
+     */
+    private function generateForeignKeyName(Table $table, ForeignKeyConstraint $foreignKey): string
+    {
+        $tableName = $table->getObjectName();
+        $qualifier = $tableName->getQualifier();
+        $names     = [
+            ($qualifier !== null ? $qualifier->getValue() . '.' : '') . $tableName->getUnqualifiedName()->getValue(),
+        ];
+
+        foreach ($foreignKey->getReferencingColumnNames() as $columnName) {
+            $names[] = $columnName->getIdentifier()->getValue();
+        }
+
+        $hash = implode('', array_map(static fn (string $name): string => dechex(crc32($name)), $names));
+
+        return substr('FK_' . strtoupper($hash), 0, $this->platform->getMaxIdentifierLength());
     }
 }

@@ -5,13 +5,18 @@ declare(strict_types=1);
 namespace Doctrine\Migrations\Tests\Generator;
 
 use Doctrine\DBAL\Configuration as DBALConfiguration;
+use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Schema\AbstractSchemaManager;
+use Doctrine\DBAL\Schema\Column;
 use Doctrine\DBAL\Schema\Comparator;
+use Doctrine\DBAL\Schema\ComparatorConfig;
+use Doctrine\DBAL\Schema\ForeignKeyConstraint;
 use Doctrine\DBAL\Schema\NamedObject;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\SchemaDiff;
 use Doctrine\DBAL\Schema\Table;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\Migrations\Generator\DiffGenerator;
 use Doctrine\Migrations\Generator\Generator;
 use Doctrine\Migrations\Generator\SqlGenerator;
@@ -23,6 +28,7 @@ use PHPUnit\Framework\TestCase;
 
 use function array_map;
 use function array_values;
+use function implode;
 use function method_exists;
 use function preg_match;
 
@@ -234,6 +240,88 @@ class DiffGeneratorTest extends TestCase
         );
 
         self::assertSame(['some_schema.table1', 'some_schema.table2'], array_values($filteredTableNames));
+    }
+
+    public function testGenerateNamesForeignKeys(): void
+    {
+        // @phpstan-ignore function.alreadyNarrowedType
+        if (! method_exists(Schema::class, 'editor')) {
+            self::markTestSkipped('Unnamed foreign keys require doctrine/dbal 4.5 or newer.');
+        }
+
+        $profile = Table::editor()
+            ->setUnquotedName('profile')
+            ->setColumns(
+                Column::editor()->setUnquotedName('id')->setTypeName(Types::INTEGER)->create(),
+            )
+            ->create();
+
+        $message = Table::editor()
+            ->setUnquotedName('message')
+            ->setColumns(
+                Column::editor()->setUnquotedName('sender_id')->setTypeName(Types::INTEGER)->create(),
+                Column::editor()->setUnquotedName('recipient_id')->setTypeName(Types::INTEGER)->create(),
+            )
+            ->create();
+
+        $foreignKey = ForeignKeyConstraint::editor()
+            ->setUnquotedReferencedTableName('profile')
+            ->setUnquotedReferencedColumnNames('id');
+
+        $this->dbalConfiguration->method('getSchemaAssetsFilter')
+            ->willReturn(static fn (): bool => true);
+
+        $this->schemaManager->method('introspectSchema')
+            ->willReturn(Schema::editor()->setTables($profile, $message)->create());
+
+        $this->schemaProvider->method('createSchema')
+            ->willReturn(Schema::editor()->setTables(
+                $profile,
+                $message->edit()
+                    ->setForeignKeyConstraints(
+                        $foreignKey->setUnquotedReferencingColumnNames('sender_id')->create(),
+                        $foreignKey->setUnquotedReferencingColumnNames('recipient_id')
+                            ->setUnquotedName('fk_recipient')
+                            ->create(),
+                    )
+                    ->create(),
+            )->create());
+
+        $platform = DriverManager::getConnection(['driver' => 'pdo_mysql', 'serverVersion' => '8.4.0'])
+            ->getDatabasePlatform();
+
+        $this->schemaManager->method('createComparator')
+            ->willReturn(new Comparator($platform, (new ComparatorConfig())->withReportModifiedIndexes(false)));
+
+        $this->migrationSqlGenerator->method('generate')
+            ->willReturnCallback(static fn (array $sql): string => implode("\n", $sql));
+
+        $this->migrationGenerator->expects(self::once())
+            ->method('generateMigration')
+            ->with(
+                'Version1234',
+                self::logicalAnd(
+                    self::stringContains('ALTER TABLE message ADD CONSTRAINT FK_B6BD307FF624B39D FOREIGN KEY (sender_id)'),
+                    self::stringContains('ALTER TABLE message ADD CONSTRAINT fk_recipient FOREIGN KEY (recipient_id)'),
+                ),
+                self::logicalAnd(
+                    self::stringContains('ALTER TABLE message DROP FOREIGN KEY FK_B6BD307FF624B39D'),
+                    self::stringContains('ALTER TABLE message DROP FOREIGN KEY fk_recipient'),
+                ),
+            )
+            ->willReturn('path');
+
+        $diffGenerator = new DiffGenerator(
+            $this->dbalConfiguration,
+            $this->schemaManager,
+            $this->schemaProvider,
+            $platform,
+            $this->migrationGenerator,
+            $this->migrationSqlGenerator,
+            $this->emptySchemaProvider,
+        );
+
+        self::assertSame('path', $diffGenerator->generate('Version1234', null));
     }
 
     protected function setUp(): void
